@@ -50,6 +50,9 @@ async function parallel(liste, anzahl, aufgabe) {
   return ergebnis;
 }
 
+// Von TMDB gemeldete Treffer, zum Vergleich mit den tatsächlich erhaltenen.
+let gemeldet = 0;
+
 async function suche(filter) {
   const seite = async (page) => {
     const antwort = await tmdb('/discover/movie', { ...filter, page });
@@ -61,6 +64,7 @@ async function suche(filter) {
   const nummern = Array.from({ length: Math.max(0, erste.total_pages - 1) }, (_, i) => i + 2);
   const weitere = await parallel(nummern, 8, seite);
   const ids = new Set([erste, ...weitere].flatMap((s) => s.results.map((f) => f.id)));
+  gemeldet += erste.total_results;
   if (ids.size < erste.total_results * 0.97) throw new Error('TMDB-Katalog ist unvollständig');
   return ids;
 }
@@ -121,8 +125,10 @@ async function hauptlauf() {
     ausgeschlossen: {},
   };
   for (const [name, nummer] of Object.entries(nummern)) {
+    gemeldet = 0;
     const ids = await katalog(nummer);
     zahlen.katalog[name] = ids.size;
+    zahlen.katalog[`${name}_gemeldet`] = gemeldet;
     for (const id of ids) {
       if (!anbieterJeFilm.has(id)) anbieterJeFilm.set(id, new Set());
       anbieterJeFilm.get(id).add(name);
@@ -135,6 +141,10 @@ async function hauptlauf() {
       tmdb(`/movie/${id}`, { language: 'de-DE', append_to_response: 'credits,release_dates' }),
     )
   ).filter(Boolean);
+  zahlen.verschiedene_filme = anbieterJeFilm.size;
+  zahlen.bei_beiden = [...anbieterJeFilm.values()].filter((a) => a.size === 2).length;
+  zahlen.ohne_filmangaben = anbieterJeFilm.size - details.length;
+  if (zahlen.ohne_filmangaben > anbieterJeFilm.size * 0.02) throw new Error('TMDB liefert zu viele Filme ohne Angaben');
   console.log('Filmangaben geladen');
 
   const imdb = await imdbAngaben(new Set(details.map((d) => d.imdb_id).filter(Boolean)));
