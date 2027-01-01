@@ -37,15 +37,19 @@ export function ausschlussgrund({ imdb_id, typ, dauer, note, stimmen }) {
 }
 
 /**
- * Stand-up-Programme, die IMDb als Film führt. Bewusst eng gefasst, damit Spielfilme über
- * Komiker drin bleiben: passendes Stichwort, nur Komödie und höchstens drei Mitwirkende.
+ * Stand-up-Programme, die IMDb als Film oder gar nicht führt. Bewusst eng gefasst, damit
+ * Spielfilme über Komiker drin bleiben: nur Komödie und höchstens drei Mitwirkende, dazu
+ * das Stichwort, ein Titel mit dem Namen des Komikers am Anfang oder ein Soloauftritt.
  */
 export function istStandup(d) {
   const genres = (d.genres ?? []).map((g) => g.name);
+  const besetzung = d.credits?.cast ?? [];
+  if (besetzung.length > 3 || !genres.every((g) => g === 'Komödie' || g === 'TV-Film')) return false;
+  const titel = [d.title, d.original_title].map((t) => (t ?? '').toLowerCase());
   return (
-    (d.keywords?.keywords ?? []).some((k) => /^stand-?up comedy$/i.test(k.name)) &&
-    genres.every((g) => g === 'Komödie' || g === 'TV-Film') &&
-    (d.credits?.cast ?? []).length <= 3
+    (d.keywords?.keywords ?? []).some((k) => /^stand-?up comedy$/i.test(k.name)) ||
+    besetzung.some((p) => p.name && titel.some((t) => t.startsWith(p.name.toLowerCase()))) ||
+    (genres.includes('Komödie') && besetzung.length === 1)
   );
 }
 

@@ -42,7 +42,12 @@ test('Stand-up wird erkannt, Spielfilme über Komiker bleiben', () => {
   assert.equal(istStandup(s), true);
   assert.equal(istStandup({ ...s, credits: { cast: [{}, {}, {}, {}] } }), false);
   assert.equal(istStandup({ ...s, genres: [{ name: 'Komödie' }, { name: 'Drama' }] }), false);
-  assert.equal(istStandup({ ...s, keywords: { keywords: [] } }), false);
+  const ohneWort = { ...s, keywords: { keywords: [] } };
+  assert.equal(istStandup(ohneWort), true); // Soloauftritt
+  const zwei = { ...ohneWort, credits: { cast: [{ name: 'Eva Muster' }, { name: 'Max Beispiel' }] } };
+  assert.equal(istStandup({ ...zwei, title: 'Ein Sommer' }), false);
+  assert.equal(istStandup({ ...zwei, title: 'Eva Muster - Live' }), true);
+  assert.equal(istStandup({ genres: [], credits: { cast: [{ name: 'Eva Muster' }] }, title: 'Ein Film' }), false);
 });
 
 test('Namen in fremder Schrift werden nur mit lateinischer Form ersetzt', () => {
