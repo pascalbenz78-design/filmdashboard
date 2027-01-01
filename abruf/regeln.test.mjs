@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anbieterId, ausschlussgrund, fskAus, zeile } from './regeln.mjs';
+import { anbieterId, ausschlussgrund, fremdeSchrift, fskAus, istStandup, mitLateinischenNamen, zeile } from './regeln.mjs';
 
 // Alle Angaben in dieser Datei sind erfunden.
 const frei = (land, ...werte) => ({
@@ -33,6 +33,24 @@ test('Grenzwerte der Auswahl', () => {
   assert.equal(ausschlussgrund({ ...ohne, typ: 'tvSpecial' }), 'kein_film');
   assert.equal(ausschlussgrund({ imdb_id: null, dauer: 90 }), null);
   assert.equal(ausschlussgrund({ imdb_id: null, dauer: 30 }), 'kurzfilm');
+});
+
+test('Stand-up wird erkannt, Spielfilme über Komiker bleiben', () => {
+  const s = {
+    genres: [{ name: 'Komödie' }], keywords: { keywords: [{ name: 'stand-up comedy' }] }, credits: { cast: [{}] },
+  };
+  assert.equal(istStandup(s), true);
+  assert.equal(istStandup({ ...s, credits: { cast: [{}, {}, {}, {}] } }), false);
+  assert.equal(istStandup({ ...s, genres: [{ name: 'Komödie' }, { name: 'Drama' }] }), false);
+  assert.equal(istStandup({ ...s, keywords: { keywords: [] } }), false);
+});
+
+test('Namen in fremder Schrift werden nur mit lateinischer Form ersetzt', () => {
+  assert.equal(fremdeSchrift('Zoë Müller-O’Neil Jr. 2'), false);
+  assert.equal(fremdeSchrift('山田'), true);
+  const d = { credits: { cast: [{ id: 1, name: '山田' }, { id: 2, name: 'Иван' }, { id: 3, name: 'Zoë' }], crew: [] } };
+  const neu = mitLateinischenNamen(d, { cast: [{ id: 1, name: 'Yamada' }, { id: 3, name: 'Zoe' }] });
+  assert.deepEqual(neu.credits.cast.map((p) => p.name), ['Yamada', 'Иван', 'Zoë']);
 });
 
 test('Anbieter muss eindeutig gefunden werden', () => {

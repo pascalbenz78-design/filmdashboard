@@ -36,6 +36,33 @@ export function ausschlussgrund({ imdb_id, typ, dauer, note, stimmen }) {
   return null;
 }
 
+/**
+ * Stand-up-Programme, die IMDb als Film führt. Bewusst eng gefasst, damit Spielfilme über
+ * Komiker drin bleiben: passendes Stichwort, nur Komödie und höchstens drei Mitwirkende.
+ */
+export function istStandup(d) {
+  const genres = (d.genres ?? []).map((g) => g.name);
+  return (
+    (d.keywords?.keywords ?? []).some((k) => /^stand-?up comedy$/i.test(k.name)) &&
+    genres.every((g) => g === 'Komödie' || g === 'TV-Film') &&
+    (d.credits?.cast ?? []).length <= 3
+  );
+}
+
+/** Enthält der Name andere als lateinische Buchstaben? */
+export const fremdeSchrift = (name) => /\p{L}/u.test(name.replace(/\p{Script=Latin}/gu, ''));
+
+/** Ersetzt Namen in fremder Schrift durch die lateinische Form aus der englischen Besetzungsliste. */
+export function mitLateinischenNamen(d, englisch) {
+  const namen = new Map([...(englisch?.cast ?? []), ...(englisch?.crew ?? [])].map((p) => [p.id, p.name]));
+  const ersetze = (l) =>
+    (l ?? []).map((p) => {
+      const neu = namen.get(p.id);
+      return fremdeSchrift(p.name) && neu && !fremdeSchrift(neu) ? { ...p, name: neu } : p;
+    });
+  return { ...d, credits: { cast: ersetze(d.credits?.cast), crew: ersetze(d.credits?.crew) } };
+}
+
 /** Baut aus den TMDB- und IMDb-Angaben eine Zeile für die Datenbank. */
 export function zeile(d, imdb, anbieter) {
   const leer = (t) => (t && t.trim() ? t.trim() : null);

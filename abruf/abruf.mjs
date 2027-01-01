@@ -2,7 +2,7 @@
 // Wichtig: Die Protokolle bei GitHub sind öffentlich. Hier nie Filmdaten, Adressen
 // mit Schlüsseln oder Antworten der Dienste ausgeben.
 import { imdbAngaben } from './imdb.mjs';
-import { anbieterId, ausschlussgrund, zeile } from './regeln.mjs';
+import { anbieterId, ausschlussgrund, fremdeSchrift, istStandup, mitLateinischenNamen, zeile } from './regeln.mjs';
 
 const { TMDB_SCHLUESSEL, SUPABASE_URL, SUPABASE_SECRET_KEY, ERZWINGEN } = process.env;
 const TMDB = 'https://api.themoviedb.org/3';
@@ -138,7 +138,7 @@ async function hauptlauf() {
 
   const details = (
     await parallel([...anbieterJeFilm.keys()], 15, (id) =>
-      tmdb(`/movie/${id}`, { language: 'de-DE', append_to_response: 'credits,release_dates' }),
+      tmdb(`/movie/${id}`, { language: 'de-DE', append_to_response: 'credits,release_dates,keywords' }),
     )
   ).filter(Boolean);
   zahlen.verschiedene_filme = anbieterJeFilm.size;
@@ -153,12 +153,22 @@ async function hauptlauf() {
   const filme = [];
   for (const d of details) {
     const i = imdb.get(d.imdb_id) ?? {};
-    const grund = ausschlussgrund({ ...i, imdb_id: d.imdb_id, dauer: d.runtime || i.dauer });
+    const grund =
+      ausschlussgrund({ ...i, imdb_id: d.imdb_id, dauer: d.runtime || i.dauer }) ?? (istStandup(d) ? 'standup' : null);
     if (grund) zahlen.ausgeschlossen[grund] = (zahlen.ausgeschlossen[grund] ?? 0) + 1;
     else filme.push(zeile(d, i, anbieterJeFilm.get(d.id)));
   }
+  // Namen in fremder Schrift durch die lateinische Form ersetzen, soweit TMDB sie kennt.
+  const detailsJeId = new Map(details.map((d) => [d.id, d]));
+  const fertig = await parallel(filme, 15, async (z) => {
+    if (![...z.darsteller, ...z.regie].some(fremdeSchrift)) return z;
+    const d = detailsJeId.get(z.tmdb_id);
+    const englisch = await tmdb(`/movie/${z.tmdb_id}/credits`, { language: 'en-US' });
+    return zeile(mitLateinischenNamen(d, englisch), imdb.get(d.imdb_id) ?? {}, anbieterJeFilm.get(d.id));
+  });
+
   await supabase('rpc/filme_uebernehmen', {
-    p_filme: filme,
+    p_filme: fertig,
     p_zahlen: zahlen,
     p_erzwingen: ERZWINGEN === 'true',
   });
