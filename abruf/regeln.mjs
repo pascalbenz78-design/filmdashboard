@@ -1,0 +1,63 @@
+// Auswahlregeln für die Filme. Reine Funktionen, damit sie prüfbar sind.
+
+export const MIN_NOTE = 7.0;
+export const MIN_STIMMEN = 1000;
+export const MIN_DAUER = 40;
+// IMDb-Typen, die als Film gelten. TV-Specials (z. B. Stand-up) und Kurzfilme fehlen bewusst.
+const FILMTYPEN = new Set(['movie', 'tvMovie', 'video']);
+
+/** Höchste deutsche Freigabe oder null. Andere Länder und Werte werden nie umgerechnet. */
+export function fskAus(releaseDates) {
+  const de = (releaseDates?.results ?? []).filter((r) => r.iso_3166_1 === 'DE');
+  const werte = de
+    .flatMap((r) => r.release_dates ?? [])
+    .map((e) => /^(?:FSK\s*)?(0|6|12|16|18)$/i.exec((e.certification ?? '').trim()))
+    .filter(Boolean)
+    .map((m) => Number(m[1]));
+  return werte.length ? Math.max(...werte) : null;
+}
+
+/** Findet die Kennnummer eines Anbieters anhand des genauen Namens. */
+export function anbieterId(liste, namen) {
+  const treffer = liste.filter((a) => namen.includes(a.provider_name));
+  if (treffer.length !== 1) throw new Error('Anbieter in der TMDB-Liste nicht eindeutig gefunden');
+  return treffer[0].provider_id;
+}
+
+/** Grund, weshalb ein Film wegfällt, oder null, wenn er passt. Die FSK wird hier nicht beurteilt. */
+export function ausschlussgrund({ imdb_id, typ, dauer, note, stimmen }) {
+  if (!imdb_id) return 'ohne_imdb_kennung';
+  if (note == null || stimmen == null) return 'ohne_imdb_bewertung';
+  if (note < MIN_NOTE || stimmen < MIN_STIMMEN) return 'bewertung_zu_tief';
+  if (!typ) return 'ohne_imdb_typ';
+  if (!FILMTYPEN.has(typ)) return 'kein_film';
+  if (!dauer) return 'ohne_dauer';
+  if (dauer < MIN_DAUER) return 'kurzfilm';
+  return null;
+}
+
+/** Baut aus den TMDB- und IMDb-Angaben eine Zeile für die Datenbank. */
+export function zeile(d, imdb, anbieter) {
+  const leer = (t) => (t && t.trim() ? t.trim() : null);
+  const eindeutig = (l) => [...new Set(l)];
+  return {
+    tmdb_id: d.id,
+    imdb_id: d.imdb_id,
+    titel: leer(d.title),
+    originaltitel: leer(d.original_title),
+    jahr: d.release_date ? Number(d.release_date.slice(0, 4)) : imdb.jahr ?? null,
+    dauer: d.runtime || imdb.dauer || null,
+    genres: (d.genres ?? []).map((g) => g.name),
+    fsk_quelle: fskAus(d.release_dates),
+    imdb_note: imdb.note,
+    imdb_stimmen: imdb.stimmen,
+    darsteller: eindeutig(
+      [...(d.credits?.cast ?? [])].sort((a, b) => a.order - b.order).map((p) => p.name),
+    ).slice(0, 5),
+    regie: eindeutig((d.credits?.crew ?? []).filter((p) => p.job === 'Director').map((p) => p.name)),
+    plakat: d.poster_path ?? null,
+    inhalt_tmdb: leer(d.overview),
+    netflix: anbieter.has('netflix'),
+    disney: anbieter.has('disney'),
+  };
+}

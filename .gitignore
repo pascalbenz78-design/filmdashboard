@@ -1,0 +1,11 @@
+# Bleibt nur auf dem PC
+AUFTRAG.md
+BAUPLAN.md
+CLAUDE.md
+.claude/
+# Schlüssel und Filmdaten nie ins Repository
+.env*
+lokal/
+*.tsv
+*.tsv.gz
+node_modules/

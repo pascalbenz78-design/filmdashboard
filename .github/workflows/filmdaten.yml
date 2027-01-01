@@ -1,0 +1,35 @@
+name: Filmdaten aktualisieren
+
+# Der monatliche Zeitplan folgt im letzten Bauschritt.
+on:
+  workflow_dispatch:
+    inputs:
+      erzwingen:
+        description: Auch übernehmen, wenn auffällig wenige Filme gefunden werden
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: filmdaten
+
+jobs:
+  abruf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test abruf/*.test.mjs
+      - run: node abruf/abruf.mjs
+        env:
+          TMDB_SCHLUESSEL: ${{ secrets.TMDB_SCHLUESSEL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ERZWINGEN: ${{ inputs.erzwingen }}

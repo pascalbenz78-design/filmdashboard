@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { anbieterId, ausschlussgrund, fskAus, zeile } from './regeln.mjs';
+
+// Alle Angaben in dieser Datei sind erfunden.
+const frei = (land, ...werte) => ({
+  iso_3166_1: land,
+  release_dates: werte.map((certification) => ({ certification })),
+});
+
+test('FSK: höchste deutsche Freigabe gilt', () => {
+  assert.equal(fskAus({ results: [frei('DE', '6', '', '12')] }), 12);
+  assert.equal(fskAus({ results: [frei('DE', '0')] }), 0);
+});
+
+test('FSK: andere Länder und unbekannte Werte ergeben keine Freigabe', () => {
+  assert.equal(fskAus({ results: [frei('AT', '12'), frei('CH', '6')] }), null);
+  assert.equal(fskAus({ results: [frei('DE', '', 'PG-13', '14')] }), null);
+  assert.equal(fskAus(undefined), null);
+});
+
+test('Grenzwerte der Auswahl', () => {
+  const gut = { imdb_id: 'tt1', typ: 'movie', dauer: 40, note: 7.0, stimmen: 1000 };
+  assert.equal(ausschlussgrund(gut), null);
+  assert.equal(ausschlussgrund({ ...gut, note: 6.9 }), 'bewertung_zu_tief');
+  assert.equal(ausschlussgrund({ ...gut, stimmen: 999 }), 'bewertung_zu_tief');
+  assert.equal(ausschlussgrund({ ...gut, dauer: 39 }), 'kurzfilm');
+  assert.equal(ausschlussgrund({ ...gut, dauer: null }), 'ohne_dauer');
+  assert.equal(ausschlussgrund({ ...gut, typ: 'tvSpecial' }), 'kein_film');
+  assert.equal(ausschlussgrund({ ...gut, imdb_id: null }), 'ohne_imdb_kennung');
+  assert.equal(ausschlussgrund({ ...gut, note: undefined }), 'ohne_imdb_bewertung');
+});
+
+test('Anbieter muss eindeutig gefunden werden', () => {
+  const liste = [{ provider_name: 'A', provider_id: 1 }, { provider_name: 'A mit Werbung', provider_id: 2 }];
+  assert.equal(anbieterId(liste, ['A']), 1);
+  assert.throws(() => anbieterId(liste, ['B']));
+});
+
+test('Zeile: leere Angaben bleiben leer, Bewertung kommt von IMDb', () => {
+  const z = zeile(
+    { id: 1, imdb_id: 'tt1', title: 'T', original_title: 'T', overview: '', runtime: 0, vote_average: 9.9 },
+    { note: 7.5, stimmen: 2000, dauer: 90, jahr: 2001 },
+    new Set(['disney']),
+  );
+  assert.equal(z.inhalt_tmdb, null);
+  assert.equal(z.plakat, null);
+  assert.equal(z.dauer, 90);
+  assert.equal(z.jahr, 2001);
+  assert.equal(z.imdb_note, 7.5);
+  assert.deepEqual([z.netflix, z.disney, z.regie], [false, true, []]);
+});
