@@ -2,7 +2,7 @@ import {
   abmelden, angemeldet, anmelden, AnmeldungAbgelehnt, eigeneEintraege, fskSpeichern, laden, markeSpeichern, NichtAngemeldet,
 } from './daten.mjs';
 import {
-  dauerText, FSK_SICHTBAR, fskVon, istNeu, leererFilter, passt, sortiert, suchtext, sucheTrifft, umschalten, vorschlag, vorschlagbar,
+  dauerText, FSK_SICHTBAR, fskVon, istNeu, leererFilter, passt, sortiert, suchtext, sucheTrifft, umschalten, verfuegbar, vorschlag, vorschlagbar,
 } from './filter.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -37,6 +37,7 @@ function el(art, eigenschaften = {}, ...kinder) {
 
 const titelVon = (f) => f.titel ?? f.originaltitel ?? UNBEKANNT;
 const anbieterVon = (f) => [f.netflix && 'Netflix', f.disney && 'Disney+'].filter(Boolean);
+const anbieterText = (f) => anbieterVon(f).join(', ') || 'nicht mehr verfügbar';
 const landName = new Intl.DisplayNames(['de-CH'], { type: 'region', fallback: 'code' });
 const landNamen = (f) => (f.laender ?? []).map((l) => landName.of(l)).join(', ');
 /** Kurzform für die Übersicht, zum Beispiel «US, GB +2». */
@@ -91,7 +92,7 @@ function karte(f) {
       // Der Titelknopf deckt per CSS die ganze Karte ab, die drei Knöpfe liegen darüber.
       el('button', { type: 'button', class: 'oeffnen', 'data-id': String(f.tmdb_id) }, el('span', { class: 'titel' }, titelVon(f))),
       el('span', { class: 'angaben' }, `${f.jahr ?? 'Jahr ' + UNBEKANNT} · ${dauerText(f.dauer) ?? 'Dauer ' + UNBEKANNT}`),
-      el('span', { class: 'angaben' }, el('b', {}, f.imdb_note == null ? 'Ohne Bewertung' : `IMDb ${komma(f.imdb_note)}`), ` · ${anbieterVon(f).join(', ')}`, landZeichen(f))));
+      el('span', { class: 'angaben' }, el('b', {}, f.imdb_note == null ? 'Ohne Bewertung' : `IMDb ${komma(f.imdb_note)}`), ` · ${anbieterText(f)}`, landZeichen(f))));
 }
 
 function fskZeile(f) {
@@ -147,12 +148,12 @@ function zeichnen() {
   $('#filterzahl').textContent = n;
 
   if (fsk) {
-    const mitSuche = daten.filme.filter((f) => sucheTrifft(f, filter.suche));
+    const mitSuche = daten.filme.filter((f) => f.aktiv !== false && sucheTrifft(f, filter.suche));
     const vonHand = sortiert(mitSuche.filter((f) => daten.fskHand.has(f.tmdb_id)), 'titel');
     liste = sortiert(mitSuche.filter((f) => fskVon(f, daten.fskHand) == null), 'bewertung');
     $('#treffer').textContent = `${ganz.format(liste.length)} ${liste.length === 1 ? 'Film' : 'Filme'} ohne FSK`;
     inhalt.append(el('p', { class: 'hinweis' },
-      'Für diese Filme fehlt die deutsche Freigabe. Tippe auf den richtigen Wert. Mit 0, 6 oder 12 erscheint der Film in der Übersicht, mit 16 oder 18 bleibt er ausgeblendet.'));
+      'Für diese Filme fehlt die deutsche Freigabe. Tippe auf den richtigen Wert. Mit 0, 6, 12 oder 16 erscheint der Film in der Übersicht, mit 18 bleibt er ausgeblendet.'));
     if (vonHand.length) {
       inhalt.append(el('details', { class: 'vonhand' },
         el('summary', {}, `Von Hand eingetragen (${vonHand.length})`),
@@ -233,7 +234,7 @@ function detailZeigen(f, alsVorschlag = false) {
           f.imdb_note == null
             ? el('p', { class: 'note' }, `IMDb-Bewertung ${UNBEKANNT}`)
             : el('p', { class: 'note' }, el('b', {}, komma(f.imdb_note)), ` IMDb, ${ganz.format(f.imdb_stimmen)} Stimmen`),
-          el('p', { class: 'marken' }, fskZeichen(fsk), anbieterVon(f).map((a) => el('span', { class: 'anbieter' }, a))))),
+          el('p', { class: 'marken' }, fskZeichen(fsk), (verfuegbar(f) ? anbieterVon(f) : ['Nicht mehr verfügbar']).map((a) => el('span', { class: 'anbieter' }, a))))),
       el('div', { class: 'schalterreihe' }, MARKEN.map(schalter)),
       el('section', {},
         el('h3', {}, 'Zusammenfassung'),
@@ -261,7 +262,7 @@ function detailZeigen(f, alsVorschlag = false) {
 function vorschlagen() {
   if (!daten) return;
   const auswahl = ansicht === 'fsk' ? daten.filme.filter((f) => passt(f, filter, daten)) : filmeDerAnsicht();
-  const offen = auswahl.filter((f) => vorschlagbar(daten.marken.get(f.tmdb_id))).length;
+  const offen = auswahl.filter((f) => vorschlagbar(f, daten.marken.get(f.tmdb_id))).length;
   const f = vorschlag(auswahl, daten.marken, gezeigt);
   if (!f) return melden('In dieser Auswahl gibt es keinen Film zum Vorschlagen. Gesehene und uninteressante lasse ich weg.');
   const schonOffen = $('#detail').open;

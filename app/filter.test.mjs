@@ -11,7 +11,7 @@ const filme = [
   film(1, { genres: ['Drama', 'Komödie'], titel: 'Améthyste' }),
   film(2, { genres: ['Komödie'], netflix: false, disney: true, fsk_quelle: 12, jahr: 1990 }),
   film(3, { fsk_quelle: null, dauer: 130 }),
-  film(4, { fsk_quelle: 16, regie: ['Zoë Muster'] }),
+  film(4, { fsk_quelle: 18, regie: ['Zoë Muster'] }),
   film(5, { fsk_quelle: 0, dauer: null, netflix: true, disney: true }),
 ];
 const stand = { marken: new Map([[1, { gesehen: true }], [2, { merkliste: true }]]), fskHand: new Map() };
@@ -20,7 +20,7 @@ const ids = (aenderung, s = stand) =>
 
 test('ohne Filter: nur FSK 0, 6 und 12', () => assert.deepEqual(ids({}), [1, 2, 5]));
 test('FSK von Hand hat Vorrang', () => {
-  assert.deepEqual(ids({}, { ...stand, fskHand: new Map([[1, 16], [3, 12], [4, 12]]) }), [2, 3, 4, 5]);
+  assert.deepEqual(ids({}, { ...stand, fskHand: new Map([[1, 18], [3, 12], [4, 16]]) }), [2, 3, 4, 5]);
 });
 test('mit und ohne Bewertung', () => {
   const ohne = film(6, { imdb_note: null, imdb_stimmen: null, imdb_id: null });
@@ -97,4 +97,12 @@ test('Dauer und Neu', () => {
   assert.equal(dauerText(null), null);
   assert.equal(istNeu({ neu_seit: '2027-01-15' }, new Date(2027, 0, 31)), true);
   assert.equal(istNeu({ neu_seit: '2026-12-31' }, new Date(2027, 0, 1)), false);
+});
+
+test('nicht mehr verfügbare Filme bleiben nur, wenn sie gesehen oder gemerkt sind', () => {
+  const weg = [1, 2, 3].map((id) => film(id, { aktiv: false, netflix: false }));
+  const marken = new Map([[1, { gesehen: true }], [2, { merkliste: true }]]);
+  const sichtbar = weg.filter((f) => passt(f, leererFilter(), { marken, fskHand: new Map() }));
+  assert.deepEqual(sichtbar.map((f) => f.tmdb_id), [1, 2]);
+  assert.equal(vorschlag(sichtbar, marken, new Set()), null);
 });

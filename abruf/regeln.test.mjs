@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anbieterId, ausschlussgrund, fremdeSchrift, fskAus, istStandup, laenderVon, mitLateinischenNamen, zeile } from './regeln.mjs';
+import { anbieterId, ausschlussgrund, fremdeSchrift, fskAus, istIndisch, istStandup, laenderVon, mitLateinischenNamen, zeile } from './regeln.mjs';
 
 // Alle Angaben in dieser Datei sind erfunden.
 const frei = (land, ...werte) => ({
@@ -66,6 +66,13 @@ test('Länder: Ursprungsland zuerst, nichts erfunden', () => {
   assert.deepEqual(laenderVon({ production_countries: p('GB', 'US'), origin_country: ['US'] }), ['US', 'GB']);
   assert.deepEqual(laenderVon({ production_countries: p('GB'), origin_country: ['US'] }), ['GB']);
   assert.deepEqual(laenderVon({}), []);
+});
+
+test('indische Filme: nur das Hauptland zählt', () => {
+  const d = (haupt, ...l) => ({ origin_country: haupt, production_countries: l.map((iso_3166_1) => ({ iso_3166_1 })) });
+  assert.equal(istIndisch(d(['IN'], 'GB', 'IN')), true);
+  assert.equal(istIndisch(d(['US'], 'IN', 'US')), false);
+  assert.equal(istIndisch({}), false);
 });
 
 test('Anbieter muss eindeutig gefunden werden', () => {

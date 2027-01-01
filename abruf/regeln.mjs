@@ -76,6 +76,9 @@ export function laenderVon(d) {
   return [...new Set([...haupt, ...laender])];
 }
 
+/** Indische Filme sind nicht erwünscht. Koproduktionen zählen zum Land, das an erster Stelle steht. */
+export const istIndisch = (d) => laenderVon(d)[0] === 'IN';
+
 /** Baut aus den TMDB- und IMDb-Angaben eine Zeile für die Datenbank. */
 export function zeile(d, imdb, anbieter) {
   const leer = (t) => (t && t.trim() ? t.trim() : null);

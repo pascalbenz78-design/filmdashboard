@@ -2,7 +2,7 @@
 // Wichtig: Die Protokolle bei GitHub sind öffentlich. Hier nie Filmdaten, Adressen
 // mit Schlüsseln oder Antworten der Dienste ausgeben.
 import { imdbAngaben } from './imdb.mjs';
-import { anbieterId, ausschlussgrund, fremdeSchrift, istStandup, mitLateinischenNamen, zeile } from './regeln.mjs';
+import { anbieterId, ausschlussgrund, fremdeSchrift, istIndisch, istStandup, mitLateinischenNamen, zeile } from './regeln.mjs';
 
 const { TMDB_SCHLUESSEL, SUPABASE_URL, SUPABASE_SECRET_KEY, ERZWINGEN } = process.env;
 const TMDB = 'https://api.themoviedb.org/3';
@@ -109,6 +109,24 @@ async function supabase(pfad, inhalt) {
   throw new Error(bekannt ?? `Supabase hat die Daten nicht angenommen (${antwort.status})`);
 }
 
+/** Gesehene und gemerkte Filme. Sie bleiben in der App, auch wenn kein Anbieter sie mehr führt. */
+async function zuBehalten() {
+  const ids = [];
+  for (let start = 0; ; start += 1000) {
+    const antwort = await fetch(
+      `${SUPABASE_URL.trim().replace(/\/+$/, '')}/rest/v1/markierungen?select=tmdb_id&or=(gesehen.is.true,merkliste.is.true)&order=tmdb_id&limit=1000&offset=${start}`,
+      { headers: { apikey: SUPABASE_SECRET_KEY.trim() }, signal: AbortSignal.timeout(30_000) },
+    );
+    if (!antwort.ok) throw new Error(`Supabase gibt die Markierungen nicht heraus (${antwort.status})`);
+    const zeilen = await antwort.json();
+    ids.push(...zeilen.map((z) => z.tmdb_id));
+    if (zeilen.length < 1000) return ids;
+  }
+}
+
+const filmangaben = (id) =>
+  tmdb(`/movie/${id}`, { language: 'de-DE', append_to_response: 'credits,release_dates,keywords' });
+
 async function hauptlauf() {
   const liste = (await tmdb('/watch/providers/movie', { watch_region: 'CH', language: 'de-DE' }))?.results ?? [];
   const nummern = {
@@ -137,14 +155,15 @@ async function hauptlauf() {
   console.log('Katalog geladen');
 
   const details = (
-    await parallel([...anbieterJeFilm.keys()], 15, (id) =>
-      tmdb(`/movie/${id}`, { language: 'de-DE', append_to_response: 'credits,release_dates,keywords' }),
-    )
+    await parallel([...anbieterJeFilm.keys()], 15, filmangaben)
   ).filter(Boolean);
   zahlen.verschiedene_filme = anbieterJeFilm.size;
   zahlen.bei_beiden = [...anbieterJeFilm.values()].filter((a) => a.size === 2).length;
   zahlen.ohne_filmangaben = anbieterJeFilm.size - details.length;
   if (zahlen.ohne_filmangaben > anbieterJeFilm.size * 0.02) throw new Error('TMDB liefert zu viele Filme ohne Angaben');
+  const behalten = new Set(await zuBehalten());
+  const fehlende = [...behalten].filter((id) => !anbieterJeFilm.has(id));
+  details.push(...(await parallel(fehlende, 15, filmangaben)).filter(Boolean));
   console.log('Filmangaben geladen');
 
   const imdb = await imdbAngaben(new Set(details.map((d) => d.imdb_id).filter(Boolean)));
@@ -154,9 +173,11 @@ async function hauptlauf() {
   for (const d of details) {
     const i = imdb.get(d.imdb_id) ?? {};
     const grund =
-      ausschlussgrund({ ...i, imdb_id: d.imdb_id, dauer: d.runtime || i.dauer }) ?? (istStandup(d) ? 'standup' : null);
-    if (grund) zahlen.ausgeschlossen[grund] = (zahlen.ausgeschlossen[grund] ?? 0) + 1;
-    else filme.push(zeile(d, i, anbieterJeFilm.get(d.id)));
+      ausschlussgrund({ ...i, imdb_id: d.imdb_id, dauer: d.runtime || i.dauer }) ?? (istStandup(d) ? 'standup' : istIndisch(d) ? 'indisch' : null);
+    const angeboten = anbieterJeFilm.has(d.id);
+    if (grund && angeboten) zahlen.ausgeschlossen[grund] = (zahlen.ausgeschlossen[grund] ?? 0) + 1;
+    const aktiv = angeboten && !grund;
+    if (aktiv || behalten.has(d.id)) filme.push({ ...zeile(d, i, anbieterJeFilm.get(d.id) ?? new Set()), aktiv });
   }
   // Titel und Namen in fremder Schrift durch die lateinische Form ersetzen, soweit TMDB sie kennt.
   const detailsJeId = new Map(details.map((d) => [d.id, d]));
@@ -164,7 +185,7 @@ async function hauptlauf() {
     if (![z.titel ?? '', ...z.darsteller, ...z.regie].some(fremdeSchrift)) return z;
     const d = detailsJeId.get(z.tmdb_id);
     const englisch = await tmdb(`/movie/${z.tmdb_id}`, { language: 'en-US', append_to_response: 'credits' });
-    return zeile(mitLateinischenNamen(d, englisch), imdb.get(d.imdb_id) ?? {}, anbieterJeFilm.get(d.id));
+    return { ...zeile(mitLateinischenNamen(d, englisch), imdb.get(d.imdb_id) ?? {}, anbieterJeFilm.get(d.id) ?? new Set()), aktiv: z.aktiv };
   });
 
   await supabase('rpc/filme_uebernehmen', {

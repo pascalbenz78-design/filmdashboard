@@ -1,6 +1,6 @@
 // Filtern, Sortieren und Vorschlagen. Reine Funktionen ohne Bezug zur Oberfläche.
 
-export const FSK_SICHTBAR = [0, 6, 12];
+export const FSK_SICHTBAR = [0, 6, 12, 16];
 
 export const leererFilter = () => ({
   suche: '',
@@ -48,6 +48,8 @@ export function passt(film, f, { marken, fskHand }) {
   if (!imBereich(film.dauer, f.dauerVon, f.dauerBis)) return false;
   if (!imBereich(film.jahr, f.jahrVon, f.jahrBis)) return false;
   const marke = marken.get(film.tmdb_id);
+  // Aus der Auswahl gefallene Filme bleiben nur, wenn sie gesehen oder gemerkt sind.
+  if (film.aktiv === false && !marke?.gesehen && !marke?.merkliste) return false;
   // «Nicht interessiert» erscheint nur unter dem eigenen Filter.
   if (Boolean(marke?.uninteressant) !== (f.status === 'uninteressant')) return false;
   if (f.status === 'gesehen' && !marke?.gesehen) return false;
@@ -77,7 +79,9 @@ const SORTIERUNGEN = {
 };
 export const sortiert = (filme, art) => [...filme].sort(SORTIERUNGEN[art] ?? SORTIERUNGEN.bewertung);
 
-export const vorschlagbar = (marke) => !marke?.gesehen && !marke?.uninteressant;
+export const verfuegbar = (film) => Boolean(film.netflix || film.disney);
+
+export const vorschlagbar = (film, marke) => verfuegbar(film) && !marke?.gesehen && !marke?.uninteressant;
 
 /** Was sich ändert, wenn eine Markierung umgeschaltet wird. Merken und «nicht interessiert» schliessen sich aus. */
 export function umschalten(marke, feld) {
@@ -92,7 +96,7 @@ export function umschalten(marke, feld) {
  * bisherigen Vorschläge, damit jeder Druck einen anderen Film bringt.
  */
 export function vorschlag(filme, marken, gezeigt, zufall = Math.random) {
-  const ungesehen = filme.filter((f) => vorschlagbar(marken.get(f.tmdb_id)));
+  const ungesehen = filme.filter((f) => vorschlagbar(f, marken.get(f.tmdb_id)));
   if (!ungesehen.length) return null;
   let offen = ungesehen.filter((f) => !gezeigt.has(f.tmdb_id));
   if (!offen.length) {
@@ -115,5 +119,5 @@ export function dauerText(minuten) {
 /** Ist der Film im Monat von `heute` dazugekommen? */
 export const istNeu = (film, heute = new Date()) => {
   const monat = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}`;
-  return Boolean(film.neu_seit?.startsWith(monat));
+  return film.aktiv !== false && Boolean(film.neu_seit?.startsWith(monat));
 };

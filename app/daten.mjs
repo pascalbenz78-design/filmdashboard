@@ -119,8 +119,7 @@ export async function laden() {
   const [filme, texte, laeufe, eigene] = await Promise.all([
     alles(
       'filme',
-      'tmdb_id,imdb_id,titel,originaltitel,jahr,dauer,genres,laender,fsk_quelle,imdb_note,imdb_stimmen,darsteller,regie,plakat,inhalt_tmdb,netflix,disney,neu_seit',
-      '&aktiv=is.true',
+      'tmdb_id,imdb_id,titel,originaltitel,jahr,dauer,genres,laender,fsk_quelle,imdb_note,imdb_stimmen,darsteller,regie,plakat,inhalt_tmdb,netflix,disney,aktiv,neu_seit',
     ),
     alles('zusammenfassungen', 'tmdb_id,text,pruefen,hinweis_kinder'),
     lesen('laeufe?select=beendet_am&erfolgreich=is.true&order=id.desc&limit=1'),
