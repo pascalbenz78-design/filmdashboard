@@ -1,7 +1,7 @@
 // Auswahlregeln für die Filme. Reine Funktionen, damit sie prüfbar sind.
 
 export const MIN_NOTE = 7.0;
-export const MIN_STIMMEN = 1000;
+export const MIN_STIMMEN = 100;
 export const MIN_DAUER = 40;
 // IMDb-Typen, die als Film gelten. TV-Specials (z. B. Stand-up) und Kurzfilme fehlen bewusst.
 const FILMTYPEN = new Set(['movie', 'tvMovie', 'video']);

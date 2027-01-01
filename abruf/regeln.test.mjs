@@ -20,10 +20,10 @@ test('FSK: andere Länder und unbekannte Werte ergeben keine Freigabe', () => {
 });
 
 test('Grenzwerte der Auswahl', () => {
-  const gut = { imdb_id: 'tt1', typ: 'movie', dauer: 40, note: 7.0, stimmen: 1000 };
+  const gut = { imdb_id: 'tt1', typ: 'movie', dauer: 40, note: 7.0, stimmen: 100 };
   assert.equal(ausschlussgrund(gut), null);
   assert.equal(ausschlussgrund({ ...gut, note: 6.9 }), 'bewertung_zu_tief');
-  assert.equal(ausschlussgrund({ ...gut, stimmen: 999 }), 'bewertung_zu_tief');
+  assert.equal(ausschlussgrund({ ...gut, stimmen: 99 }), 'bewertung_zu_tief');
   assert.equal(ausschlussgrund({ ...gut, dauer: 39 }), 'kurzfilm');
   assert.equal(ausschlussgrund({ ...gut, dauer: null }), 'ohne_dauer');
   assert.equal(ausschlussgrund({ ...gut, typ: 'tvSpecial' }), 'kein_film');
