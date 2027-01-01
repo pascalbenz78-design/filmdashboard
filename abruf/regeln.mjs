@@ -56,15 +56,24 @@ export function istStandup(d) {
 /** Enthält der Name andere als lateinische Buchstaben? */
 export const fremdeSchrift = (name) => /\p{L}/u.test(name.replace(/\p{Script=Latin}/gu, ''));
 
-/** Ersetzt Namen in fremder Schrift durch die lateinische Form aus der englischen Besetzungsliste. */
+/** Ersetzt Titel und Namen in fremder Schrift durch die lateinische Form aus den englischen Angaben. */
 export function mitLateinischenNamen(d, englisch) {
-  const namen = new Map([...(englisch?.cast ?? []), ...(englisch?.crew ?? [])].map((p) => [p.id, p.name]));
+  const namen = new Map([...(englisch?.credits?.cast ?? []), ...(englisch?.credits?.crew ?? [])].map((p) => [p.id, p.name]));
   const ersetze = (l) =>
     (l ?? []).map((p) => {
       const neu = namen.get(p.id);
       return fremdeSchrift(p.name) && neu && !fremdeSchrift(neu) ? { ...p, name: neu } : p;
     });
-  return { ...d, credits: { cast: ersetze(d.credits?.cast), crew: ersetze(d.credits?.crew) } };
+  const titel = englisch?.title;
+  const title = d.title && fremdeSchrift(d.title) && titel && !fremdeSchrift(titel) ? titel : d.title;
+  return { ...d, title, credits: { cast: ersetze(d.credits?.cast), crew: ersetze(d.credits?.crew) } };
+}
+
+/** Kürzel der Produktionsländer, das Ursprungsland zuerst. */
+export function laenderVon(d) {
+  const laender = (d.production_countries ?? []).map((l) => l.iso_3166_1);
+  const haupt = (d.origin_country ?? []).filter((l) => laender.includes(l));
+  return [...new Set([...haupt, ...laender])];
 }
 
 /** Baut aus den TMDB- und IMDb-Angaben eine Zeile für die Datenbank. */
@@ -79,6 +88,7 @@ export function zeile(d, imdb, anbieter) {
     jahr: d.release_date ? Number(d.release_date.slice(0, 4)) : imdb.jahr ?? null,
     dauer: d.runtime || imdb.dauer || null,
     genres: (d.genres ?? []).map((g) => g.name),
+    laender: laenderVon(d),
     fsk_quelle: fskAus(d.release_dates),
     imdb_note: imdb.note ?? null,
     imdb_stimmen: imdb.stimmen ?? null,

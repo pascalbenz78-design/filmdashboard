@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anbieterId, ausschlussgrund, fremdeSchrift, fskAus, istStandup, mitLateinischenNamen, zeile } from './regeln.mjs';
+import { anbieterId, ausschlussgrund, fremdeSchrift, fskAus, istStandup, laenderVon, mitLateinischenNamen, zeile } from './regeln.mjs';
 
 // Alle Angaben in dieser Datei sind erfunden.
 const frei = (land, ...werte) => ({
@@ -53,9 +53,19 @@ test('Stand-up wird erkannt, Spielfilme über Komiker bleiben', () => {
 test('Namen in fremder Schrift werden nur mit lateinischer Form ersetzt', () => {
   assert.equal(fremdeSchrift('Zoë Müller-O’Neil Jr. 2'), false);
   assert.equal(fremdeSchrift('山田'), true);
-  const d = { credits: { cast: [{ id: 1, name: '山田' }, { id: 2, name: 'Иван' }, { id: 3, name: 'Zoë' }], crew: [] } };
-  const neu = mitLateinischenNamen(d, { cast: [{ id: 1, name: 'Yamada' }, { id: 3, name: 'Zoe' }] });
+  const d = { title: '映画', credits: { cast: [{ id: 1, name: '山田' }, { id: 2, name: 'Иван' }, { id: 3, name: 'Zoë' }], crew: [] } };
+  const neu = mitLateinischenNamen(d, { title: 'Film', credits: { cast: [{ id: 1, name: 'Yamada' }, { id: 3, name: 'Zoe' }] } });
+  assert.equal(neu.title, 'Film');
+  assert.equal(mitLateinischenNamen({ title: 'Größe' }, { title: 'Size' }).title, 'Größe');
+  assert.equal(mitLateinischenNamen(d, null).title, '映画');
   assert.deepEqual(neu.credits.cast.map((p) => p.name), ['Yamada', 'Иван', 'Zoë']);
+});
+
+test('Länder: Ursprungsland zuerst, nichts erfunden', () => {
+  const p = (...l) => l.map((iso_3166_1) => ({ iso_3166_1 }));
+  assert.deepEqual(laenderVon({ production_countries: p('GB', 'US'), origin_country: ['US'] }), ['US', 'GB']);
+  assert.deepEqual(laenderVon({ production_countries: p('GB'), origin_country: ['US'] }), ['GB']);
+  assert.deepEqual(laenderVon({}), []);
 });
 
 test('Anbieter muss eindeutig gefunden werden', () => {

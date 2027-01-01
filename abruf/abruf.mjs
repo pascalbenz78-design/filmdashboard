@@ -158,12 +158,12 @@ async function hauptlauf() {
     if (grund) zahlen.ausgeschlossen[grund] = (zahlen.ausgeschlossen[grund] ?? 0) + 1;
     else filme.push(zeile(d, i, anbieterJeFilm.get(d.id)));
   }
-  // Namen in fremder Schrift durch die lateinische Form ersetzen, soweit TMDB sie kennt.
+  // Titel und Namen in fremder Schrift durch die lateinische Form ersetzen, soweit TMDB sie kennt.
   const detailsJeId = new Map(details.map((d) => [d.id, d]));
   const fertig = await parallel(filme, 15, async (z) => {
-    if (![...z.darsteller, ...z.regie].some(fremdeSchrift)) return z;
+    if (![z.titel ?? '', ...z.darsteller, ...z.regie].some(fremdeSchrift)) return z;
     const d = detailsJeId.get(z.tmdb_id);
-    const englisch = await tmdb(`/movie/${z.tmdb_id}/credits`, { language: 'en-US' });
+    const englisch = await tmdb(`/movie/${z.tmdb_id}`, { language: 'en-US', append_to_response: 'credits' });
     return zeile(mitLateinischenNamen(d, englisch), imdb.get(d.imdb_id) ?? {}, anbieterJeFilm.get(d.id));
   });
 

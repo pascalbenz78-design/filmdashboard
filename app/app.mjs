@@ -29,7 +29,7 @@ function el(art, eigenschaften = {}, ...kinder) {
     else if (k in e && typeof v !== 'string') e[k] = v;
     else e.setAttribute(k, v);
   }
-  e.append(...kinder.flat().filter((x) => x != null && x !== false));
+  e.append(...kinder.flat(2).filter((x) => x != null && x !== false));
   return e;
 }
 
@@ -37,6 +37,15 @@ function el(art, eigenschaften = {}, ...kinder) {
 
 const titelVon = (f) => f.titel ?? f.originaltitel ?? UNBEKANNT;
 const anbieterVon = (f) => [f.netflix && 'Netflix', f.disney && 'Disney+'].filter(Boolean);
+const landName = new Intl.DisplayNames(['de-CH'], { type: 'region', fallback: 'code' });
+const landNamen = (f) => (f.laender ?? []).map((l) => landName.of(l)).join(', ');
+/** Kurzform für die Übersicht, zum Beispiel «US, GB +2». */
+const landKurz = (f) => {
+  const l = f.laender ?? [];
+  return l.length > 2 ? `${l.slice(0, 2).join(', ')} +${l.length - 2}` : l.join(', ');
+};
+const landZeichen = (f) =>
+  f.laender?.length > 0 && [' · ', el('span', { title: landNamen(f), 'aria-label': landNamen(f), role: 'img' }, landKurz(f))];
 const fskZeichen = (fsk) =>
   el('span', { class: `fsk fsk-${fsk ?? 'offen'}`, 'aria-label': `FSK ${fsk ?? UNBEKANNT}` }, String(fsk ?? '?'));
 
@@ -82,7 +91,7 @@ function karte(f) {
       // Der Titelknopf deckt per CSS die ganze Karte ab, die drei Knöpfe liegen darüber.
       el('button', { type: 'button', class: 'oeffnen', 'data-id': String(f.tmdb_id) }, el('span', { class: 'titel' }, titelVon(f))),
       el('span', { class: 'angaben' }, `${f.jahr ?? 'Jahr ' + UNBEKANNT} · ${dauerText(f.dauer) ?? 'Dauer ' + UNBEKANNT}`),
-      el('span', { class: 'angaben' }, el('b', {}, f.imdb_note == null ? 'Ohne Bewertung' : `IMDb ${komma(f.imdb_note)}`), ` · ${anbieterVon(f).join(', ')}`)));
+      el('span', { class: 'angaben' }, el('b', {}, f.imdb_note == null ? 'Ohne Bewertung' : `IMDb ${komma(f.imdb_note)}`), ` · ${anbieterVon(f).join(', ')}`, landZeichen(f))));
 }
 
 function fskZeile(f) {
@@ -91,7 +100,7 @@ function fskZeile(f) {
     el('button', { type: 'button', class: 'mini', 'data-id': String(f.tmdb_id), 'aria-label': `${titelVon(f)}: Angaben öffnen` }, plakat(f, 'w154')),
     el('div', {},
       el('strong', { class: 'titel' }, titelVon(f)),
-      el('p', { class: 'angaben' }, `${f.jahr ?? 'Jahr ' + UNBEKANNT} · ${anbieterVon(f).join(', ')}`),
+      el('p', { class: 'angaben' }, `${f.jahr ?? 'Jahr ' + UNBEKANNT} · ${anbieterVon(f).join(', ')}`, landZeichen(f)),
       el('p', { class: 'angaben' },
         f.imdb_note == null ? 'Ohne IMDb-Bewertung' : [el('b', {}, `IMDb ${komma(f.imdb_note)}`), ` · ${ganz.format(f.imdb_stimmen)} Stimmen`]),
       fskKnoepfe(f, hand)));
@@ -233,6 +242,7 @@ function detailZeigen(f, alsVorschlag = false) {
         eigen?.pruefen && el('p', { class: 'hinweis' }, 'Dieser Text ist noch zu prüfen.')),
       el('dl', {},
         reihe('Genres', f.genres.join(', ')),
+        reihe('Land', landNamen(f)),
         reihe('Regie', f.regie.join(', ')),
         reihe('Mit', f.darsteller.join(', ')),
         reihe('FSK', fsk == null ? null : daten.fskHand.has(f.tmdb_id) ? `${fsk} (von Hand eingetragen)` : String(fsk))),

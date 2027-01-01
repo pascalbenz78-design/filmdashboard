@@ -119,7 +119,7 @@ export async function laden() {
   const [filme, texte, laeufe, eigene] = await Promise.all([
     alles(
       'filme',
-      'tmdb_id,imdb_id,titel,originaltitel,jahr,dauer,genres,fsk_quelle,imdb_note,imdb_stimmen,darsteller,regie,plakat,inhalt_tmdb,netflix,disney,neu_seit',
+      'tmdb_id,imdb_id,titel,originaltitel,jahr,dauer,genres,laender,fsk_quelle,imdb_note,imdb_stimmen,darsteller,regie,plakat,inhalt_tmdb,netflix,disney,neu_seit',
       '&aktiv=is.true',
     ),
     alles('zusammenfassungen', 'tmdb_id,text,pruefen'),
