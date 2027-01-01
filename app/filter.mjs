@@ -61,7 +61,8 @@ export function sucheTrifft(film, suche) {
   return worte.every((w) => text.includes(w));
 }
 
-const nachTitel = (a, b) => (a.titel ?? '').localeCompare(b.titel ?? '', 'de-CH', { numeric: true });
+const abc = new Intl.Collator('de-CH', { numeric: true });
+const nachTitel = (a, b) => abc.compare(a.titel ?? '', b.titel ?? '');
 const SORTIERUNGEN = {
   // Filme ohne Bewertung stehen am Schluss.
   bewertung: (a, b) =>

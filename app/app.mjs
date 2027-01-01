@@ -317,7 +317,7 @@ function bedienungEinrichten() {
   $('#suche').addEventListener('keydown', (e) => e.key === 'Enter' && e.target.blur());
   $('#sortierung').addEventListener('change', zeichnen);
   $('#zuruecksetzen').addEventListener('click', zuruecksetzen);
-  $('#vorschlag').addEventListener('click', () => { if (offeneEbene === 'filter') filterZeigen(false); vorschlagen(); });
+  $('#vorschlag').addEventListener('click', () => { vorschlagen(); if ($('#detail').open) filterZeigen(false); });
   $('#filter-auf').addEventListener('click', () => {
     if (offeneEbene === 'filter') return ebeneZu();
     if (ansicht === 'fsk') { ansicht = 'filme'; zeichnen(); }
