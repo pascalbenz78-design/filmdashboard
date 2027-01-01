@@ -1,4 +1,6 @@
-import { fskSpeichern, laden, markeSpeichern } from './daten.mjs';
+import {
+  abmelden, angemeldet, anmelden, AnmeldungAbgelehnt, eigeneEintraege, fskSpeichern, laden, markeSpeichern, NichtAngemeldet,
+} from './daten.mjs';
 import {
   dauerText, FSK_SICHTBAR, fskVon, istNeu, leererFilter, passt, sortiert, suchtext, sucheTrifft, vorschlag,
 } from './filter.mjs';
@@ -207,7 +209,9 @@ function detailZeigen(f, alsVorschlag = false) {
       f.imdb_id && el('p', {}, el('a', { href: `https://www.imdb.com/title/${encodeURIComponent(f.imdb_id)}/`, target: '_blank', rel: 'noopener' }, 'Auf IMDb ansehen'))),
     el('div', { class: 'detail-fuss' },
       el('button', { type: 'button', class: 'nebenknopf', onclick: ebeneZu }, 'Schliessen'),
-      alsVorschlag && el('button', { type: 'button', class: 'hauptknopf', onclick: vorschlagen }, 'Anderer Film')));
+      alsVorschlag && el('button', { type: 'button', class: 'hauptknopf', onclick: vorschlagen }, 'Anderer Film')),
+    // Eine gerade sichtbare Meldung bleibt beim Neuzeichnen stehen.
+    ...(d.contains(meldung) ? [meldung] : []));
   if (!d.open) d.showModal();
   ebeneAuf('detail');
 }
@@ -226,15 +230,18 @@ function vorschlagen() {
 
 // ---------- Änderungen ----------
 
+let aenderungen = 0;
 async function speichern(karteName, id, neu, aufgabe) {
+  aenderungen++;
   const alt = daten[karteName].get(id);
   const setze = (w) => (w == null ? daten[karteName].delete(id) : daten[karteName].set(id, w));
   setze(neu);
   try {
     await aufgabe();
     return true;
-  } catch {
+  } catch (fehler) {
     setze(alt);
+    if (fehler instanceof NichtAngemeldet) return anmeldungZeigen(ABGELAUFEN);
     melden('Das liess sich nicht speichern. Prüfe die Verbindung und versuch es nochmals.');
     return false;
   }
@@ -243,7 +250,8 @@ async function speichern(karteName, id, neu, aufgabe) {
 async function markeSetzen(f, feld, alsVorschlag) {
   const alt = daten.marken.get(f.tmdb_id) ?? { gesehen: false, merkliste: false };
   const neu = { ...alt, [feld]: !alt[feld] };
-  await speichern('marken', f.tmdb_id, neu, () => markeSpeichern(f.tmdb_id, neu));
+  await speichern('marken', f.tmdb_id, neu, () => markeSpeichern(f.tmdb_id, feld, neu[feld]));
+  if (!angemeldet()) return;
   neuZeichnenAnOrt();
   detailZeigen(f, alsVorschlag);
   [...document.querySelectorAll('.schalter')][feld === 'merkliste' ? 0 : 1].focus();
@@ -252,6 +260,7 @@ async function markeSetzen(f, feld, alsVorschlag) {
 async function fskSetzen(f, wert) {
   const vorher = daten.fskHand.get(f.tmdb_id) ?? null;
   const ok = await speichern('fskHand', f.tmdb_id, wert, () => fskSpeichern(f.tmdb_id, wert));
+  if (!angemeldet()) return;
   neuZeichnenAnOrt();
   if (ok) {
     melden(wert == null ? `«${titelVon(f)}»: Eintrag entfernt.` : `«${titelVon(f)}»: FSK ${wert} eingetragen.`, () => fskSetzen(f, vorher));
@@ -269,9 +278,10 @@ function neuZeichnenAnOrt() {
   scrollTo(0, hoehe);
 }
 
+const meldung = $('#meldung');
 let meldungszeit;
 function melden(text, rueckgaengig) {
-  const m = $('#meldung');
+  const m = meldung;
   m.replaceChildren(el('span', {}, text),
     ...(rueckgaengig ? [el('button', { type: 'button', onclick: () => { m.hidden = true; rueckgaengig(); } }, 'Rückgängig')] : []));
   // In der Einzelansicht muss die Meldung innerhalb des Dialogs liegen, sonst wäre sie verdeckt.
@@ -341,20 +351,101 @@ function bedienungEinrichten() {
   $('#detail').addEventListener('cancel', (e) => { e.preventDefault(); ebeneZu(); });
   $('#detail').addEventListener('click', (e) => e.target === e.currentTarget && ebeneZu());
   addEventListener('keydown', (e) => e.key === 'Escape' && offeneEbene === 'filter' && ebeneZu());
+  document.addEventListener('visibilitychange', abgleichen);
   handy.addEventListener('change', () => offeneEbene === 'filter' && ebeneZu());
 }
 
-async function start() {
-  $('#treffer').textContent = 'Filme werden geladen …';
+/** Holt beim Zurückkehren in die App, was auf anderen Geräten geändert wurde. */
+let abgeglichen = Date.now();
+async function abgleichen() {
+  if (document.hidden || !angemeldet() || Date.now() - abgeglichen < 15_000) return;
+  abgeglichen = Date.now();
+  // Seit dem letzten vollständigen Laden ist mehr als ein Tag vergangen: alles neu holen.
+  if (abgeglichen - geladen > 86_400_000 && !offeneEbene) return location.reload();
+  const vorher = aenderungen;
   try {
-    daten = await laden();
+    const neu = await eigeneEintraege();
+    // Wurde unterdessen hier etwas geändert, gilt das und der Abgleich wartet bis zum nächsten Mal.
+    if (vorher !== aenderungen) return;
+    Object.assign(daten, neu);
+    neuZeichnenAnOrt();
   } catch {
-    $('#treffer').textContent = '';
-    $('#inhalt').replaceChildren(el('div', { class: 'leermeldung' },
-      el('p', {}, 'Die Filmdatenbank ist gerade nicht erreichbar. Prüfe die Internetverbindung und versuch es nochmals.'),
-      el('button', { type: 'button', class: 'hauptknopf', onclick: start }, 'Nochmals versuchen')));
-    return;
+    // Ohne Verbindung bleibt der bisherige Stand sichtbar.
   }
+}
+
+// ---------- Start und Anmeldung ----------
+
+const ABGELAUFEN = 'Die Anmeldung ist abgelaufen. Melde dich bitte nochmals an.';
+let geladen = 0;
+
+function appZeigen(ja) {
+  for (const e of document.querySelectorAll('[data-app]')) e.hidden = !ja;
+  $('#anmeldung').hidden = ja;
+}
+
+function anmeldungZeigen(grund) {
+  if ($('#detail').open) $('#detail').close();
+  filterZeigen(false);
+  appZeigen(false);
+  fehlerZeigen(grund);
+}
+
+function fehlerZeigen(text) {
+  $('#anmeldefehler').hidden = !text;
+  $('#anmeldefehler').textContent = text ?? '';
+}
+
+$('#anmeldung').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const knopf = form.querySelector('button');
+  knopf.disabled = true;
+  fehlerZeigen();
+  try {
+    await anmelden(form.elements.email.value.trim(), form.elements.passwort.value);
+    form.reset();
+    // Nach einer abgelaufenen Anmeldung ist die Bedienung schon eingerichtet.
+    if (daten) location.reload();
+    else await start();
+  } catch (fehler) {
+    fehlerZeigen(fehler instanceof AnmeldungAbgelehnt ? fehler.message : 'Die Anmeldung ist gerade nicht erreichbar. Prüfe die Internetverbindung und versuch es nochmals.');
+  } finally {
+    knopf.disabled = false;
+  }
+});
+
+$('#abmelden').addEventListener('click', async () => {
+  await abmelden();
+  location.reload();
+});
+
+function stoerungZeigen(...inhalt) {
+  $('#treffer').textContent = '';
+  $('.leiste').hidden = true;
+  $('#inhalt').replaceChildren(el('div', { class: 'leermeldung' }, ...inhalt,
+    el('button', { type: 'button', class: 'hauptknopf', onclick: start }, 'Nochmals versuchen')));
+}
+
+async function start() {
+  if (!angemeldet()) return anmeldungZeigen();
+  appZeigen(true);
+  $('#inhalt').replaceChildren();
+  $('#treffer').textContent = 'Filme werden geladen …';
+  let neu;
+  try {
+    neu = await laden();
+  } catch (fehler) {
+    if (fehler instanceof NichtAngemeldet) return anmeldungZeigen(ABGELAUFEN);
+    return stoerungZeigen(
+      el('p', {}, 'Die Filmdatenbank ist gerade nicht erreichbar. Prüfe zuerst die Internetverbindung.'),
+      el('p', { class: 'hinweis' }, 'Geht es mit Internet trotzdem nicht, ist die Datenbank vermutlich pausiert. Melde dich dann auf supabase.com an, öffne das Projekt «filmdashboard» und klick auf «Resume project». Nach ein paar Minuten läuft die App wieder.'));
+  }
+  if (!neu.filme.length) {
+    return stoerungZeigen(el('p', {}, 'Du bist angemeldet, aber dieses Konto ist noch nicht freigeschaltet.'));
+  }
+  daten = neu;
+  geladen = abgeglichen = Date.now();
   for (const f of daten.filme) f.suchtext = suchtext(f);
   $('#stand').textContent = `Letzte Aktualisierung: ${daten.stand ? new Date(daten.stand).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric' }) : UNBEKANNT}`;
   if (history.state?.ebene) history.replaceState(null, '');

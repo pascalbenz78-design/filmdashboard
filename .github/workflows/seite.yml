@@ -1,0 +1,41 @@
+name: App veröffentlichen
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/seite.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seite
+  cancel-in-progress: true
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test app/*.test.mjs
+      # Nur die App selbst kommt auf die Seite, ohne Testdateien.
+      - run: rm app/*.test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: seite
+        uses: actions/deploy-pages@v4

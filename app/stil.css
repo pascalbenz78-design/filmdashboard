@@ -47,6 +47,13 @@ main { padding: 8px 16px 24px; min-width: 0; }
 .sortierung option { color: var(--text); background: var(--flaeche); }
 [data-ansicht="fsk"] .sortierung { display: none; }
 
+/* Anmeldung */
+.anmeldung { display: grid; gap: 14px; max-width: 380px; padding: 20px 16px; }
+.anmeldung label { display: grid; gap: 5px; font-weight: 650; }
+.anmeldung input { width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); font-weight: 400; }
+.anmeldung button:disabled { opacity: 0.6; }
+.fehler { padding-left: 12px; border-left: 4px solid var(--akzent); }
+
 /* Übersicht */
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 20px 14px; }
 .raster > li { content-visibility: auto; contain-intrinsic-size: auto 340px; min-width: 0; }
@@ -117,6 +124,7 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 650; }
   .leiste button { min-height: 52px; padding: 0 14px; font-size: 1rem; }
   .leiste .vorschlag { min-height: 40px; margin-left: auto; order: 9; }
   body { display: flex; flex-direction: column; min-height: 100vh; }
+  .anmeldung { width: 380px; margin: 6vh auto 0; }
   .leiste { order: 1; }
   .flaeche { order: 2; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; padding: 16px 28px; }
   .filter { position: sticky; top: 68px; align-self: start; max-height: calc(100vh - 84px); overflow-y: auto; padding: 0 6px 0 3px; }

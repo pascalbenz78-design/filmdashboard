@@ -1,9 +1,10 @@
-// Zeigt die App nur auf diesem PC (127.0.0.1). Die Testdaten liegen in «lokal» und nicht im Repository.
+// Zeigt die App nur auf diesem PC (127.0.0.1), mit Anmeldung und echter Datenbank.
+// «testdaten.json» dient nur Tests, liegt in «lokal» und nicht im Repository.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 
-const TYP = { '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYP = { '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const wurzel = new URL('../', import.meta.url);
 
 createServer(async (anfrage, antwort) => {
