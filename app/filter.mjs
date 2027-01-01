@@ -13,7 +13,7 @@ export const leererFilter = () => ({
   dauerBis: null,
   jahrVon: null,
   jahrBis: null,
-  status: 'alle', // 'ungesehen' | 'gesehen' | 'merkliste'
+  status: 'alle', // 'ungesehen' | 'gesehen' | 'merkliste' | 'uninteressant'
 });
 
 /** Der Eintrag von Hand hat immer Vorrang vor der Quelle. */
@@ -48,6 +48,8 @@ export function passt(film, f, { marken, fskHand }) {
   if (!imBereich(film.dauer, f.dauerVon, f.dauerBis)) return false;
   if (!imBereich(film.jahr, f.jahrVon, f.jahrBis)) return false;
   const marke = marken.get(film.tmdb_id);
+  // «Nicht interessiert» erscheint nur unter dem eigenen Filter.
+  if (Boolean(marke?.uninteressant) !== (f.status === 'uninteressant')) return false;
   if (f.status === 'gesehen' && !marke?.gesehen) return false;
   if (f.status === 'ungesehen' && marke?.gesehen) return false;
   if (f.status === 'merkliste' && !marke?.merkliste) return false;
@@ -75,12 +77,22 @@ const SORTIERUNGEN = {
 };
 export const sortiert = (filme, art) => [...filme].sort(SORTIERUNGEN[art] ?? SORTIERUNGEN.bewertung);
 
+export const vorschlagbar = (marke) => !marke?.gesehen && !marke?.uninteressant;
+
+/** Was sich ändert, wenn eine Markierung umgeschaltet wird. Merken und «nicht interessiert» schliessen sich aus. */
+export function umschalten(marke, feld) {
+  const neu = { [feld]: !marke?.[feld] };
+  if (neu.uninteressant && marke?.merkliste) neu.merkliste = false;
+  if (neu.merkliste && marke?.uninteressant) neu.uninteressant = false;
+  return neu;
+}
+
 /**
  * Zufälliger, noch nicht gesehener Film aus der Auswahl. `gezeigt` merkt sich die
  * bisherigen Vorschläge, damit jeder Druck einen anderen Film bringt.
  */
 export function vorschlag(filme, marken, gezeigt, zufall = Math.random) {
-  const ungesehen = filme.filter((f) => !marken.get(f.tmdb_id)?.gesehen);
+  const ungesehen = filme.filter((f) => vorschlagbar(marken.get(f.tmdb_id)));
   if (!ungesehen.length) return null;
   let offen = ungesehen.filter((f) => !gezeigt.has(f.tmdb_id));
   if (!offen.length) {

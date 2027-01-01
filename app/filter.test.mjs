@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dauerText, istNeu, leererFilter, passt, sortiert, vorschlag } from './filter.mjs';
+import { dauerText, istNeu, leererFilter, passt, sortiert, umschalten, vorschlag } from './filter.mjs';
 
 // Erfundene Filme.
 const film = (tmdb_id, mehr = {}) => ({
@@ -51,6 +51,20 @@ test('Status', () => {
   assert.deepEqual(ids({ status: 'gesehen' }), [1]);
   assert.deepEqual(ids({ status: 'ungesehen' }), [2, 5]);
   assert.deepEqual(ids({ status: 'merkliste' }), [2]);
+});
+test('Nicht interessiert: ausgeblendet, nie vorgeschlagen, über eigenen Filter sichtbar', () => {
+  const s = { ...stand, marken: new Map([[1, { uninteressant: true }], [2, { uninteressant: true, gesehen: true }]]) };
+  assert.deepEqual(ids({}, s), [5]);
+  assert.deepEqual(ids({ status: 'gesehen' }, s), []);
+  assert.deepEqual(ids({ status: 'uninteressant' }, s), [1, 2]);
+  assert.equal(vorschlag([filme[0]], s.marken, new Set()), null);
+});
+test('Merken und «nicht interessiert» schliessen sich aus', () => {
+  assert.deepEqual(umschalten({ merkliste: true }, 'uninteressant'), { uninteressant: true, merkliste: false });
+  assert.deepEqual(umschalten({ uninteressant: true }, 'merkliste'), { merkliste: true, uninteressant: false });
+  assert.deepEqual(umschalten({ merkliste: true }, 'gesehen'), { gesehen: true });
+  assert.deepEqual(umschalten(undefined, 'merkliste'), { merkliste: true });
+  assert.deepEqual(umschalten({ uninteressant: true }, 'uninteressant'), { uninteressant: false });
 });
 test('Suche ohne Akzente, auch nach Regie', () => {
   assert.deepEqual(ids({ suche: 'amethyste' }), [1]);

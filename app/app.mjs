@@ -2,7 +2,7 @@ import {
   abmelden, angemeldet, anmelden, AnmeldungAbgelehnt, eigeneEintraege, fskSpeichern, laden, markeSpeichern, NichtAngemeldet,
 } from './daten.mjs';
 import {
-  dauerText, FSK_SICHTBAR, fskVon, istNeu, leererFilter, passt, sortiert, suchtext, sucheTrifft, vorschlag,
+  dauerText, FSK_SICHTBAR, fskVon, istNeu, leererFilter, passt, sortiert, suchtext, sucheTrifft, umschalten, vorschlag, vorschlagbar,
 } from './filter.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -49,14 +49,38 @@ function plakat(f, groesse) {
   });
 }
 
+// Die drei Markierungen mit Beschriftung und Zeichen (Pfade auf einem Raster von 24 × 24).
+const MARKEN = [
+  { feld: 'merkliste', text: 'Merken', pfad: 'M6 3h12v18l-6-4.5L6 21z' },
+  { feld: 'gesehen', text: 'Gesehen', pfad: 'M4 12.5l5.5 5.5L20 6.5' },
+  { feld: 'uninteressant', text: 'Nicht interessiert', pfad: 'M6 6l12 12M18 6L6 18' },
+];
+
+function symbol(pfad) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(svg.namespaceURI, 'path');
+  p.setAttribute('d', pfad);
+  svg.append(p);
+  return svg;
+}
+
+const schnellwahl = (f) =>
+  el('div', { class: 'schnell', role: 'group', 'aria-label': `Markieren: ${titelVon(f)}` },
+    MARKEN.map(({ feld, text, pfad }) =>
+      el('button', {
+        type: 'button', title: text, 'aria-label': text, 'data-feld': feld,
+        'aria-pressed': String(Boolean(daten.marken.get(f.tmdb_id)?.[feld])),
+        onclick: () => schnellSetzen(f, feld),
+      }, symbol(pfad))));
+
 function karte(f) {
-  const marke = daten.marken.get(f.tmdb_id);
-  return el('li', {},
-    el('button', { type: 'button', class: 'karte', 'data-id': String(f.tmdb_id) },
-      el('span', { class: 'bild' }, plakat(f, 'w342'), fskZeichen(fskVon(f, daten.fskHand)),
-        (marke?.gesehen || marke?.merkliste) &&
-          el('span', { class: 'zeichen' }, [marke.gesehen && 'Gesehen', marke.merkliste && 'Gemerkt'].filter(Boolean).join(' · '))),
-      el('strong', { class: 'titel' }, titelVon(f)),
+  return el('li', { 'data-film': String(f.tmdb_id) },
+    el('div', { class: 'karte' },
+      el('div', { class: 'bild' }, plakat(f, 'w342'), fskZeichen(fskVon(f, daten.fskHand)), schnellwahl(f)),
+      // Der Titelknopf deckt per CSS die ganze Karte ab, die drei Knöpfe liegen darüber.
+      el('button', { type: 'button', class: 'oeffnen', 'data-id': String(f.tmdb_id) }, el('span', { class: 'titel' }, titelVon(f))),
       el('span', { class: 'angaben' }, `${f.jahr ?? 'Jahr ' + UNBEKANNT} · ${dauerText(f.dauer) ?? 'Dauer ' + UNBEKANNT}`),
       el('span', { class: 'angaben' }, el('b', {}, f.imdb_note == null ? 'Ohne Bewertung' : `IMDb ${komma(f.imdb_note)}`), ` · ${anbieterVon(f).join(', ')}`)));
 }
@@ -68,6 +92,8 @@ function fskZeile(f) {
     el('div', {},
       el('strong', { class: 'titel' }, titelVon(f)),
       el('p', { class: 'angaben' }, `${f.jahr ?? 'Jahr ' + UNBEKANNT} · ${anbieterVon(f).join(', ')}`),
+      el('p', { class: 'angaben' },
+        f.imdb_note == null ? 'Ohne IMDb-Bewertung' : [el('b', {}, `IMDb ${komma(f.imdb_note)}`), ` · ${ganz.format(f.imdb_stimmen)} Stimmen`]),
       fskKnoepfe(f, hand)));
 }
 
@@ -91,6 +117,12 @@ const aktivAnzahl = () => {
 
 const filmeDerAnsicht = () =>
   daten.filme.filter((f) => (ansicht !== 'neu' || istNeu(f)) && passt(f, filter, daten));
+
+function trefferZeigen() {
+  const text = `${ganz.format(liste.length)} ${liste.length === 1 ? 'Film' : 'Filme'}`;
+  $('#treffer').textContent = ansicht === 'neu' ? `${text} neu in diesem Monat` : text;
+  $('#filter-fertig').textContent = `${text} anzeigen`;
+}
 
 function zeichnen() {
   const fsk = ansicht === 'fsk';
@@ -120,9 +152,7 @@ function zeichnen() {
     }
   } else {
     liste = sortiert(filmeDerAnsicht(), $('#sortierung').value);
-    const text = `${ganz.format(liste.length)} ${liste.length === 1 ? 'Film' : 'Filme'}`;
-    $('#treffer').textContent = ansicht === 'neu' ? `${text} neu in diesem Monat` : text;
-    $('#filter-fertig').textContent = `${text} anzeigen`;
+    trefferZeigen();
   }
 
   if (!liste.length) {
@@ -178,8 +208,8 @@ function detailZeigen(f, alsVorschlag = false) {
   const fsk = fskVon(f, daten.fskHand);
   const eigen = daten.texte.get(f.tmdb_id);
   const reihe = (name, wert) => [el('dt', {}, name), el('dd', {}, wert || UNBEKANNT)];
-  const schalter = (feld, text) =>
-    el('button', { type: 'button', class: 'schalter', 'aria-pressed': String(Boolean(marke[feld])), onclick: () => markeSetzen(f, feld, alsVorschlag) }, text);
+  const schalter = ({ feld, text }) =>
+    el('button', { type: 'button', class: 'schalter', 'data-feld': feld, 'aria-pressed': String(Boolean(marke[feld])), onclick: () => markeSetzen(f, feld, alsVorschlag) }, text);
 
   const d = $('#detail');
   d.replaceChildren(
@@ -195,7 +225,7 @@ function detailZeigen(f, alsVorschlag = false) {
             ? el('p', { class: 'note' }, `IMDb-Bewertung ${UNBEKANNT}`)
             : el('p', { class: 'note' }, el('b', {}, komma(f.imdb_note)), ` IMDb, ${ganz.format(f.imdb_stimmen)} Stimmen`),
           el('p', { class: 'marken' }, fskZeichen(fsk), anbieterVon(f).map((a) => el('span', { class: 'anbieter' }, a))))),
-      el('div', { class: 'schalterreihe' }, schalter('merkliste', marke.merkliste ? 'Auf der Merkliste' : 'Merken'), schalter('gesehen', 'Gesehen')),
+      el('div', { class: 'schalterreihe' }, MARKEN.map(schalter)),
       el('section', {},
         el('h3', {}, 'Zusammenfassung'),
         el('p', {}, eigen?.text ?? f.inhalt_tmdb ?? UNBEKANNT),
@@ -219,9 +249,9 @@ function detailZeigen(f, alsVorschlag = false) {
 function vorschlagen() {
   if (!daten) return;
   const auswahl = ansicht === 'fsk' ? daten.filme.filter((f) => passt(f, filter, daten)) : filmeDerAnsicht();
-  const offen = auswahl.filter((f) => !daten.marken.get(f.tmdb_id)?.gesehen).length;
+  const offen = auswahl.filter((f) => vorschlagbar(daten.marken.get(f.tmdb_id))).length;
   const f = vorschlag(auswahl, daten.marken, gezeigt);
-  if (!f) return melden('In dieser Auswahl gibt es keinen Film, den du noch nicht gesehen hast.');
+  if (!f) return melden('In dieser Auswahl gibt es keinen Film zum Vorschlagen. Gesehene und uninteressante lasse ich weg.');
   const schonOffen = $('#detail').open;
   detailZeigen(f, true);
   $('.detail-inhalt').scrollTop = 0;
@@ -247,14 +277,58 @@ async function speichern(karteName, id, neu, aufgabe) {
   }
 }
 
+/** Speichert geänderte Felder einer Markierung, die übrigen bleiben, wie sie sind. */
+const markeAendern = (f, felder) =>
+  speichern('marken', f.tmdb_id, { ...daten.marken.get(f.tmdb_id), ...felder }, () => markeSpeichern(f.tmdb_id, felder));
+
+const GEMELDET = {
+  merkliste: ['auf der Merkliste', 'nicht mehr auf der Merkliste'],
+  gesehen: ['gesehen', 'nicht mehr als gesehen markiert'],
+  uninteressant: ['nicht interessiert, ausgeblendet', 'wieder eingeblendet'],
+};
+
+/** Markiert direkt auf dem Plakat. Passt der Film nicht mehr zur Auswahl, verschwindet nur seine Karte. */
+async function schnellSetzen(f, feld) {
+  const alt = daten.marken.get(f.tmdb_id);
+  const felder = umschalten(alt, feld);
+  const zurueck = Object.fromEntries(Object.keys(felder).map((k) => [k, Boolean(alt?.[k])]));
+  const fertig = markeAendern(f, felder); // Die Anzeige wechselt sofort, gespeichert wird im Hintergrund.
+  karteNachfuehren(f, feld);
+  const weg = !passt(f, filter, daten);
+  const ok = await fertig;
+  if (!angemeldet()) return;
+  if (!ok) return neuZeichnenAnOrt();
+  if (weg) {
+    melden(`«${titelVon(f)}»: ${GEMELDET[feld][felder[feld] ? 0 : 1]}.`, async () => {
+      await markeAendern(f, zurueck);
+      if (angemeldet()) neuZeichnenAnOrt();
+    });
+  }
+}
+
+function karteNachfuehren(f, feld) {
+  const li = document.querySelector(`#liste > [data-film="${f.tmdb_id}"]`);
+  if (!li) return;
+  if (passt(f, filter, daten)) {
+    const marke = daten.marken.get(f.tmdb_id);
+    for (const k of li.querySelectorAll('.schnell button')) k.setAttribute('aria-pressed', String(Boolean(marke?.[k.dataset.feld])));
+    return;
+  }
+  const nachbar = li.nextElementSibling ?? li.previousElementSibling;
+  li.remove();
+  liste = liste.filter((x) => x !== f);
+  gezeichnet--;
+  if (!liste.length) return zeichnen();
+  trefferZeigen();
+  nachbar?.querySelector(`[data-feld="${feld}"]`)?.focus({ preventScroll: true });
+}
+
 async function markeSetzen(f, feld, alsVorschlag) {
-  const alt = daten.marken.get(f.tmdb_id) ?? { gesehen: false, merkliste: false };
-  const neu = { ...alt, [feld]: !alt[feld] };
-  await speichern('marken', f.tmdb_id, neu, () => markeSpeichern(f.tmdb_id, feld, neu[feld]));
+  await markeAendern(f, umschalten(daten.marken.get(f.tmdb_id), feld));
   if (!angemeldet()) return;
   neuZeichnenAnOrt();
   detailZeigen(f, alsVorschlag);
-  [...document.querySelectorAll('.schalter')][feld === 'merkliste' ? 0 : 1].focus();
+  $(`.schalter[data-feld="${feld}"]`).focus();
 }
 
 async function fskSetzen(f, wert) {

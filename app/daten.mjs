@@ -106,7 +106,7 @@ async function alles(name, felder, bedingung = '') {
 /** Nur das, was sich auf einem anderen Gerät geändert haben kann. */
 export async function eigeneEintraege() {
   const [marken, hand] = await Promise.all([
-    alles('markierungen', 'tmdb_id,gesehen,merkliste'),
+    alles('markierungen', 'tmdb_id,gesehen,merkliste,uninteressant'),
     alles('fsk_von_hand', 'tmdb_id,fsk'),
   ]);
   return {
@@ -136,8 +136,8 @@ const eintragen = (name, zeile) =>
     body: JSON.stringify({ ...zeile, geaendert_am: new Date().toISOString() }),
   });
 
-/** Schreibt nur das geänderte Feld, damit zwei Geräte sich nicht gegenseitig überschreiben. */
-export const markeSpeichern = (id, feld, wert) => eintragen('markierungen', { tmdb_id: id, [feld]: wert });
+/** Schreibt nur die geänderten Felder, damit zwei Geräte sich nicht gegenseitig überschreiben. */
+export const markeSpeichern = (id, felder) => eintragen('markierungen', { tmdb_id: id, ...felder });
 
 /** `fsk` null entfernt den Eintrag von Hand. */
 export const fskSpeichern = (id, fsk) =>

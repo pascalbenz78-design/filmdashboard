@@ -87,7 +87,7 @@ test('Ausfall beim Erneuern meldet nicht ab, eine ungültige Sitzung schon', asy
 test('Markierung schreibt nur das geänderte Feld, FSK lässt sich entfernen', async () => {
   server = ({ pfad }) => (pfad.startsWith('/auth') ? schein(1) : new Response(null, { status: 204 }));
   await anmelden('a', 'b');
-  await markeSpeichern(7, 'merkliste', true);
+  await markeSpeichern(7, { merkliste: true });
   const gesendet = JSON.parse(anfragen.at(-1).body);
   assert.deepEqual([gesendet.tmdb_id, gesendet.merkliste, 'gesehen' in gesendet], [7, true, false]);
   await fskSpeichern(7, null);

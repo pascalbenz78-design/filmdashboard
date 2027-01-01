@@ -57,7 +57,11 @@ main { padding: 8px 16px 24px; min-width: 0; }
 /* Übersicht */
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 20px 14px; }
 .raster > li { content-visibility: auto; contain-intrinsic-size: auto 340px; min-width: 0; }
-.karte { display: grid; align-content: start; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; border-radius: 8px; }
+.karte { position: relative; display: grid; align-content: start; gap: 2px; }
+.oeffnen { padding: 0; border: 0; background: none; text-align: left; }
+.oeffnen::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.oeffnen:focus-visible { outline: none; }
+.oeffnen:focus-visible::after { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .bild { position: relative; display: block; margin-bottom: 6px; }
 .plakat { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: var(--linie); }
 .plakat.leer { display: grid; place-items: center; padding: 12px; text-align: center; color: var(--leise); overflow: hidden; overflow-wrap: anywhere; }
@@ -65,7 +69,13 @@ main { padding: 8px 16px 24px; min-width: 0; }
 .karte .titel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .angaben { color: var(--leise); font-size: 0.875rem; }
 .angaben b { color: var(--text); font-weight: 650; }
-.zeichen { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 8px; border-radius: 5px; background: rgb(16 22 29 / 0.86); color: #fff; font-size: 0.8125rem; text-align: center; }
+/* Knöpfe auf dem Plakat: immer sichtbar, weil es auf dem Handy kein Darüberfahren gibt */
+.schnell { position: absolute; z-index: 1; left: 5px; right: 5px; bottom: 5px; display: flex; justify-content: space-between; }
+.schnell button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 10px; background: rgb(16 22 29 / 0.82); color: #fff; }
+.schnell svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.schnell [aria-pressed="true"] { border-color: #fff; background: #f58aab; color: #2b0613; }
+.schnell [data-feld="merkliste"][aria-pressed="true"] path { fill: currentColor; }
+.schnell button:focus-visible { outline-color: #fff; outline-offset: -4px; }
 
 /* FSK-Zeichen in den Farben der offiziellen Kennzeichen */
 .fsk { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 5px; border: 1px solid rgb(0 0 0 / 0.35); border-radius: 5px; font-weight: 750; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
@@ -132,6 +142,8 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 650; }
   #filter-auf, #filter-fertig, [data-ansicht="fsk"] .filter { display: none; }
   [data-ansicht="fsk"] .flaeche { grid-template-columns: minmax(0, 760px); }
   .raster { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 26px 20px; }
+  .schnell button:hover { background: rgb(16 22 29); }
+  .schnell [aria-pressed="true"]:hover { background: #ffa6c0; }
   .karte:hover .titel { color: var(--akzent); }
 }
 
@@ -160,7 +172,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .note b { font-size: 1.25rem; }
 .marken { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .anbieter { padding: 3px 9px; border: 1px solid var(--linie); border-radius: 5px; font-size: 0.875rem; font-weight: 600; }
-.schalterreihe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.schalterreihe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.schalterreihe .schalter { padding: 4px 6px; line-height: 1.2; }
 .detail-inhalt section { display: grid; gap: 6px; max-width: 64ch; }
 h3 { font-size: 1rem; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; }
