@@ -32,8 +32,8 @@ export async function imdbAngaben(kennungen) {
     if (kennungen.has(id)) daten.set(id, { note: Number(note), stimmen: Number(stimmen) });
   });
   await lies('title.basics.tsv.gz', ['tconst', 'titleType', 'startYear', 'runtimeMinutes'], ([id, typ, jahr, dauer]) => {
-    const eintrag = daten.get(id);
-    if (eintrag) Object.assign(eintrag, { typ, jahr: jahr && Number(jahr), dauer: dauer && Number(dauer) });
+    if (!kennungen.has(id)) return;
+    daten.set(id, { ...daten.get(id), typ, jahr: jahr && Number(jahr), dauer: dauer && Number(dauer) });
   });
   return daten;
 }

@@ -26,11 +26,11 @@ export function anbieterId(liste, namen) {
 
 /** Grund, weshalb ein Film wegfällt, oder null, wenn er passt. Die FSK wird hier nicht beurteilt. */
 export function ausschlussgrund({ imdb_id, typ, dauer, note, stimmen }) {
-  if (!imdb_id) return 'ohne_imdb_kennung';
-  if (note == null || stimmen == null) return 'ohne_imdb_bewertung';
-  if (note < MIN_NOTE || stimmen < MIN_STIMMEN) return 'bewertung_zu_tief';
-  if (!typ) return 'ohne_imdb_typ';
-  if (!FILMTYPEN.has(typ)) return 'kein_film';
+  // Filme ganz ohne Bewertung bleiben drin und sind in der App über einen Filter sichtbar.
+  if (note != null && (note < MIN_NOTE || stimmen < MIN_STIMMEN)) return 'bewertung_zu_tief';
+  // Ohne IMDb-Kennung ist der Typ nicht bekannt. Dann gilt der Eintrag bei TMDB als Film.
+  if (imdb_id && !typ) return 'ohne_imdb_typ';
+  if (typ && !FILMTYPEN.has(typ)) return 'kein_film';
   if (!dauer) return 'ohne_dauer';
   if (dauer < MIN_DAUER) return 'kurzfilm';
   return null;
@@ -42,15 +42,15 @@ export function zeile(d, imdb, anbieter) {
   const eindeutig = (l) => [...new Set(l)];
   return {
     tmdb_id: d.id,
-    imdb_id: d.imdb_id,
+    imdb_id: d.imdb_id || null,
     titel: leer(d.title),
     originaltitel: leer(d.original_title),
     jahr: d.release_date ? Number(d.release_date.slice(0, 4)) : imdb.jahr ?? null,
     dauer: d.runtime || imdb.dauer || null,
     genres: (d.genres ?? []).map((g) => g.name),
     fsk_quelle: fskAus(d.release_dates),
-    imdb_note: imdb.note,
-    imdb_stimmen: imdb.stimmen,
+    imdb_note: imdb.note ?? null,
+    imdb_stimmen: imdb.stimmen ?? null,
     darsteller: eindeutig(
       [...(d.credits?.cast ?? [])].sort((a, b) => a.order - b.order).map((p) => p.name),
     ).slice(0, 5),

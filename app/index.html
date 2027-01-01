@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org https://www.themoviedb.org; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10161d" media="(prefers-color-scheme: dark)">
+  <title>Filmdashboard</title>
+  <link rel="icon" href="symbol.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="stil.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="kopf">
+    <h1>Filmdashboard</h1>
+    <label class="suchfeld">
+      <span class="nur-vorlesen">Suche nach Titel, Person oder Regie</span>
+      <input id="suche" type="search" placeholder="Titel, Person oder Regie" autocomplete="off" enterkeyhint="search">
+    </label>
+  </header>
+
+  <div class="flaeche">
+    <aside id="filter" class="filter" aria-label="Filter">
+      <div class="filter-kopf">
+        <h2>Filter</h2>
+        <button type="button" id="zuruecksetzen" class="textknopf">Alle zurücksetzen</button>
+      </div>
+      <form id="filterform" autocomplete="off">
+        <fieldset>
+          <legend>Auswahl</legend>
+          <div class="wahl">
+            <label><input type="radio" name="status" value="alle" checked><span>Alle</span></label>
+            <label><input type="radio" name="status" value="ungesehen"><span>Noch nicht gesehen</span></label>
+            <label><input type="radio" name="status" value="gesehen"><span>Gesehen</span></label>
+            <label><input type="radio" name="status" value="merkliste"><span>Merkliste</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Anbieter</legend>
+          <div class="wahl">
+            <label><input type="radio" name="anbieter" value="beide" checked><span>Beide</span></label>
+            <label><input type="radio" name="anbieter" value="netflix"><span>Netflix</span></label>
+            <label><input type="radio" name="anbieter" value="disney"><span>Disney+</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>IMDb-Bewertung</legend>
+          <div class="wahl">
+            <label><input type="radio" name="bewertung" value="mit" checked><span>Mit (ab 7,0)</span></label>
+            <label><input type="radio" name="bewertung" value="ohne"><span>Ohne</span></label>
+            <label><input type="radio" name="bewertung" value="beides"><span>Beides</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>FSK</legend>
+          <div class="wahl">
+            <label><input type="checkbox" name="fsk" value="0" checked><span>0</span></label>
+            <label><input type="checkbox" name="fsk" value="6" checked><span>6</span></label>
+            <label><input type="checkbox" name="fsk" value="12" checked><span>12</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Dauer in Minuten</legend>
+          <div class="bereich">
+            <label>von <input type="number" name="dauerVon" inputmode="numeric" min="0" max="999"></label>
+            <label>bis <input type="number" name="dauerBis" inputmode="numeric" min="0" max="999"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Erscheinungsjahr</legend>
+          <div class="bereich">
+            <label>von <input type="number" name="jahrVon" inputmode="numeric" min="1870" max="2100"></label>
+            <label>bis <input type="number" name="jahrBis" inputmode="numeric" min="1870" max="2100"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Genres</legend>
+          <div class="wahl zweier">
+            <label><input type="radio" name="genreModus" value="eines" checked><span>Mindestens eines</span></label>
+            <label><input type="radio" name="genreModus" value="alle"><span>Alle angekreuzten</span></label>
+          </div>
+          <div id="genres" class="genres"></div>
+        </fieldset>
+      </form>
+      <button type="button" id="filter-fertig" class="hauptknopf"></button>
+    </aside>
+
+    <main>
+      <div class="zeile">
+        <p id="treffer" role="status"></p>
+        <label class="sortierung" id="sortierfeld">
+          <span class="nur-vorlesen">Sortieren nach</span>
+          <select id="sortierung">
+            <option value="bewertung">Beste Bewertung</option>
+            <option value="titel">Titel A–Z</option>
+            <option value="neuste">Neuste zuerst</option>
+            <option value="aelteste">Älteste zuerst</option>
+            <option value="kuerzeste">Kürzeste zuerst</option>
+            <option value="laengste">Längste zuerst</option>
+          </select>
+        </label>
+      </div>
+      <div id="inhalt" aria-live="off"></div>
+      <div id="ende" aria-hidden="true"></div>
+      <footer>
+        <p id="stand"></p>
+        <p>
+          <a href="https://www.themoviedb.org" rel="noopener" target="_blank"><img class="tmdb" src="https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB" width="92" height="12"></a>
+          This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+        </p>
+        <p>Verfügbarkeit bei Netflix und Disney+: <a href="https://www.justwatch.com" rel="noopener" target="_blank">JustWatch</a>.</p>
+        <p>Information courtesy of IMDb (<a href="https://www.imdb.com" rel="noopener" target="_blank">https://www.imdb.com</a>). Used with permission.</p>
+      </footer>
+    </main>
+  </div>
+
+  <nav class="leiste" aria-label="Bedienung">
+    <button type="button" data-ansicht="filme">Filme</button>
+    <button type="button" data-ansicht="neu">Neu</button>
+    <button type="button" id="vorschlag" class="vorschlag">Vorschlag für heute</button>
+    <button type="button" id="filter-auf" aria-controls="filter">Filter<span id="filterzahl" hidden></span></button>
+    <button type="button" data-ansicht="fsk">FSK ungeklärt</button>
+  </nav>
+
+  <dialog id="detail" aria-labelledby="detail-titel"></dialog>
+  <div id="meldung" role="status" hidden></div>
+</body>
+</html>

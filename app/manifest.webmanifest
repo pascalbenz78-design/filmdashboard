@@ -1,0 +1,11 @@
+{
+  "name": "Filmdashboard",
+  "short_name": "Filme",
+  "lang": "de-CH",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10161d",
+  "theme_color": "#10161d",
+  "icons": [{ "src": "symbol.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

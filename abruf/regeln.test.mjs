@@ -27,8 +27,12 @@ test('Grenzwerte der Auswahl', () => {
   assert.equal(ausschlussgrund({ ...gut, dauer: 39 }), 'kurzfilm');
   assert.equal(ausschlussgrund({ ...gut, dauer: null }), 'ohne_dauer');
   assert.equal(ausschlussgrund({ ...gut, typ: 'tvSpecial' }), 'kein_film');
-  assert.equal(ausschlussgrund({ ...gut, imdb_id: null }), 'ohne_imdb_kennung');
-  assert.equal(ausschlussgrund({ ...gut, note: undefined }), 'ohne_imdb_bewertung');
+  assert.equal(ausschlussgrund({ ...gut, typ: undefined }), 'ohne_imdb_typ');
+  const ohne = { ...gut, note: undefined, stimmen: undefined };
+  assert.equal(ausschlussgrund(ohne), null);
+  assert.equal(ausschlussgrund({ ...ohne, typ: 'tvSpecial' }), 'kein_film');
+  assert.equal(ausschlussgrund({ imdb_id: null, dauer: 90 }), null);
+  assert.equal(ausschlussgrund({ imdb_id: null, dauer: 30 }), 'kurzfilm');
 });
 
 test('Anbieter muss eindeutig gefunden werden', () => {
